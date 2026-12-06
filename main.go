@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
@@ -799,12 +800,17 @@ func main() {
 			}
 			os.Exit(1)
 		}
-		serverValues := response.Header.Values("Server")
 		// Cloudflare &co love to insert themselves into the `Server:` header without a way to
 		// override it. They shouldn't, but this is a losing battle, so provide a workaround for
-		// people stuck behind it.
-		serverValues = append(serverValues, response.Header.Values("X-Server")...)
-		serverIdent := strings.Join(serverValues, ", ")
+		// people stuck behind it: `X-Server:`.
+		serverValues := map[string]struct{}{}
+		for _, value := range response.Header.Values("Server") {
+			serverValues[value] = struct{}{}
+		}
+		for _, value := range response.Header.Values("X-Server") {
+			serverValues[value] = struct{}{}
+		}
+		serverIdent := strings.Join(slices.Collect(maps.Keys(serverValues)), ", ")
 		//lint:ignore SA6000 This isn't a hot loop.
 		if matched, err := regexp.MatchString(`\bgit-pages\b`, serverIdent); err != nil {
 			panic(err)
